@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Resume Analyzer</title>
+</head>
+<body>
+
+  {% csrf_token %}
+
+  <h2>Resume Analyzer</h2>
+  <hr/>
+
+  <p>
+    <label>Upload Resume (PDF):</label><br/>
+    <input type="file" id="pdfFile" accept=".pdf"/>
+  </p>
+
+  <p>
+    <label>Job Description:</label><br/>
+    <textarea id="jobDesc" rows="6" cols="50" placeholder="Paste job description here..."></textarea>
+  </p>
+
+  <button onclick="analyze()">Analyze</button>
+
+  <hr/>
+
+  <div id="result"></div>
+
+  <script>
+    function getCookie(name) {
+      let cookieValue = null;
+      if (document.cookie && document.cookie !== '') {
+        document.cookie.split(';').forEach(cookie => {
+          cookie = cookie.trim();
+          if (cookie.startsWith(name + '=')) {
+            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          }
+        });
+      }
+      return cookieValue;
+    }
+
+    async function analyze() {
+      const file = document.getElementById('pdfFile').files[0];
+      const jobDesc = document.getElementById('jobDesc').value.trim();
+      const resultDiv = document.getElementById('result');
+
+      if (!file) { alert('Please upload a PDF.'); return; }
+      if (!jobDesc) { alert('Please enter a job description.'); return; }
+
+      resultDiv.innerHTML = 'Analyzing...';
+
+      const formData = new FormData();
+      formData.append('upload', file);
+      formData.append('job_dp', jobDesc);
+
+      try {
+        const res = await fetch('/api/resume/', {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': getCookie('csrftoken')
+          },
+          body: formData
+        });
+
+        const json = await res.json();
+
+        if (!json.status) {
+          resultDiv.innerHTML = 'Error: ' + json.message;
+          return;
+        }
+
+        const data = json.data;
+        const skills = (data.skills || data.skill || []).join(', ');
+        const categories = (data.project_categories || data.project_category || []).join(', ');
+
+        resultDiv.innerHTML = `
+          <h3>Results</h3>
+          <p><b>Match Score:</b> ${data.rank} / 100</p>
+          <p><b>Total Experience:</b> ${data.total_experience} years</p>
+          <p><b>Skills:</b> ${skills}</p>
+          <p><b>Project Categories:</b> ${categories}</p>
+        `;
+
+      } catch (err) {
+        resultDiv.innerHTML = 'Cannot connect to server. Make sure Django is running.';
+      }
+    }
+  </script>
+
+</body>
+</html>
