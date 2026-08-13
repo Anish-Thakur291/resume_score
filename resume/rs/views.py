@@ -1,6 +1,7 @@
 
 
 from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
 from .models import *
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -9,6 +10,7 @@ from rest_framework import status
 from .analyzer import process_resume
 from django.shortcuts import render
 
+@login_required
 def home(request):
     return render(request, 'index.html')
 class job_discription(APIView):
@@ -17,7 +19,7 @@ class job_discription(APIView):
             queryset = job_dp.objects.all()
             serializer = Jobdescriptionserialzer(queryset, many=True)
             return Response({
-                'status': True,
+                v'status': True,
                 'data': serializer.data
             }, status=status.HTTP_200_OK)
         except Exception as e:

@@ -1,31 +1,128 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Resume Analyzer</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f2f6fb;
+      color: #1f2937;
+    }
+    .container {
+      max-width: 920px;
+      margin: 36px auto;
+      padding: 24px;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 2rem;
+      color: #0f172a;
+    }
+    label {
+      font-weight: 600;
+    }
+    input[type="file"], textarea, select {
+      width: 100%;
+      padding: 12px 14px;
+      margin-top: 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      background: #f8fafc;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+    textarea {
+      min-height: 160px;
+      resize: vertical;
+    }
+    button {
+      margin-top: 16px;
+      padding: 14px 22px;
+      border: none;
+      border-radius: 999px;
+      background: #2563eb;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      background: #1d4ed8;
+    }
+    .section {
+      margin-bottom: 24px;
+    }
+    .help-text {
+      color: #4b5563;
+      margin-top: 8px;
+    }
+    .result-box {
+      padding: 20px;
+      border-radius: 16px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+    }
+    .badge {
+      display: inline-block;
+      margin: 4px 4px 0 0;
+      padding: 6px 10px;
+      border-radius: 9999px;
+      background: #eef2ff;
+      color: #1e40af;
+      font-size: 0.95rem;
+    }
+    .alert {
+      margin-top: 14px;
+      font-weight: 600;
+      color: #b91c1c;
+    }
+  </style>
 </head>
 <body>
+  <div class="container">
+    <div style="text-align: right; margin-bottom: 16px;">
+      <form method="post" action="{% url 'logout' %}" style="display: inline;">
+        {% csrf_token %}
+        <button type="submit" style="background: none; border: none; color: #2563eb; cursor: pointer; font-size: 1rem;">Logout</button>
+      </form>
+    </div>
+    <h1>Resume Analyzer</h1>
+    <p class="help-text">Upload a PDF resume and paste or select a job description. The analyzer will score relevance and extract skills, experience, and project categories.</p>
 
-  {% csrf_token %}
+    <div class="section">
+      <label for="pdfFile">Resume PDF</label>
+      <input type="file" id="pdfFile" accept=".pdf" />
+    </div>
 
-  <h2>Resume Analyzer</h2>
-  <hr/>
+    <div class="section">
+      <label for="savedJobDescs">Saved Job Descriptions</label>
+      <select id="savedJobDescs">
+        <option value="">-- Select job description --</option>
+      </select>
+      <p class="help-text">Choose a saved job description to populate the editor, or paste a new one below.</p>
+    </div>
 
-  <p>
-    <label>Upload Resume (PDF):</label><br/>
-    <input type="file" id="pdfFile" accept=".pdf"/>
-  </p>
+    <div class="section">
+      <label for="jobDesc">Job Description</label>
+      <textarea id="jobDesc" placeholder="Paste job description here..."></textarea>
+    </div>
 
-  <p>
-    <label>Job Description:</label><br/>
-    <textarea id="jobDesc" rows="6" cols="50" placeholder="Paste job description here..."></textarea>
-  </p>
+    <button onclick="analyze()">Analyze Resume</button>
 
-  <button onclick="analyze()">Analyze</button>
+    <div id="message" class="alert" style="display:none;"></div>
 
-  <hr/>
+    <hr />
 
-  <div id="result"></div>
+    <div id="result"></div>
+  </div>
 
   <script>
     function getCookie(name) {
@@ -41,15 +138,57 @@
       return cookieValue;
     }
 
+    async function loadJobDescriptions() {
+      const select = document.getElementById('savedJobDescs');
+      try {
+        const res = await fetch('/api/jobs/');
+        const json = await res.json();
+        if (!json.status) {
+          showMessage('Failed to load job descriptions.');
+          return;
+        }
+
+        const jobs = json.data || [];
+        jobs.forEach(item => {
+          const option = document.createElement('option');
+          option.value = item.job_dis;
+          option.textContent = item.job;
+          select.appendChild(option);
+        });
+      } catch (err) {
+        showMessage('Cannot load job descriptions.');
+      }
+    }
+
+    function showMessage(text) {
+      const message = document.getElementById('message');
+      message.textContent = text;
+      message.style.display = text ? 'block' : 'none';
+    }
+
+    document.getElementById('savedJobDescs').addEventListener('change', function () {
+      const value = this.value;
+      if (value) {
+        document.getElementById('jobDesc').value = value;
+      }
+    });
+
     async function analyze() {
+      showMessage('');
       const file = document.getElementById('pdfFile').files[0];
       const jobDesc = document.getElementById('jobDesc').value.trim();
       const resultDiv = document.getElementById('result');
 
-      if (!file) { alert('Please upload a PDF.'); return; }
-      if (!jobDesc) { alert('Please enter a job description.'); return; }
+      if (!file) {
+        showMessage('Please upload a PDF resume.');
+        return;
+      }
+      if (!jobDesc) {
+        showMessage('Please enter a job description.');
+        return;
+      }
 
-      resultDiv.innerHTML = 'Analyzing...';
+      resultDiv.innerHTML = '<p>Analyzing resume, please wait...</p>';
 
       const formData = new FormData();
       formData.append('upload', file);
@@ -65,29 +204,32 @@
         });
 
         const json = await res.json();
-
         if (!json.status) {
-          resultDiv.innerHTML = 'Error: ' + json.message;
+          resultDiv.innerHTML = `<p class="alert">Error: ${json.message || 'Unable to analyze resume.'}</p>`;
           return;
         }
 
-        const data = json.data;
-        const skills = (data.skills || data.skill || []).join(', ');
-        const categories = (data.project_categories || data.project_category || []).join(', ');
+        const data = json.data || {};
+        const skills = Array.isArray(data.skills) ? data.skills : Array.isArray(data.skill) ? data.skill : [];
+        const categories = Array.isArray(data.project_categories) ? data.project_categories : Array.isArray(data.project_category) ? data.project_category : [];
 
         resultDiv.innerHTML = `
-          <h3>Results</h3>
-          <p><b>Match Score:</b> ${data.rank} / 100</p>
-          <p><b>Total Experience:</b> ${data.total_experience} years</p>
-          <p><b>Skills:</b> ${skills}</p>
-          <p><b>Project Categories:</b> ${categories}</p>
+          <div class="result-box">
+            <h2>Analysis Results</h2>
+            <p><strong>Match Score:</strong> ${data.rank || 'N/A'} / 100</p>
+            <p><strong>Total Experience:</strong> ${data.total_experience || 'N/A'}</p>
+            <p><strong>Skills:</strong></p>
+            <div>${skills.length ? skills.map(item => `<span class="badge">${item}</span>`).join('') : '<em>No skills found</em>'}</div>
+            <p><strong>Project Categories:</strong></p>
+            <div>${categories.length ? categories.map(item => `<span class="badge">${item}</span>`).join('') : '<em>No categories found</em>'}</div>
+          </div>
         `;
-
       } catch (err) {
-        resultDiv.innerHTML = 'Cannot connect to server. Make sure Django is running.';
+        resultDiv.innerHTML = '<p class="alert">Cannot connect to server. Make sure Django is running.</p>';
       }
     }
-  </script>
 
+    loadJobDescriptions();
+  </script>
 </body>
 </html>

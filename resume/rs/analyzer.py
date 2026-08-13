@@ -1,7 +1,9 @@
+import os
 import pdfplumber
 import spacy
 import json
 from groq import Groq
+
 def extract_text_from_pdf(pdf_path):
     text = ""
 
@@ -17,7 +19,7 @@ def extract_text_from_pdf(pdf_path):
     except Exception as e:
         print("PDF ERROR:", e)
         return None
-API_KEY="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"
+
 
 def analyze_resume_llm(resume_text: str, job_dp: str) -> dict:
     prompt = f"""
@@ -43,8 +45,12 @@ def analyze_resume_llm(resume_text: str, job_dp: str) -> dict:
         "project_categories": ["category1", "category2"]
     }}
     """
+    api_key = os.environ.get('GROQ_API_KEY')
+    if not api_key:
+        return {"error": "GROQ_API_KEY environment variable is not configured."}
+
     try:
-        client = Groq(api_key=API_KEY)
+        client = Groq(api_key=api_key)
         response = client.chat.completions.create(
             model="llama-3.3-70b-versatile",
             messages=[{'role': 'user', 'content': prompt}],
