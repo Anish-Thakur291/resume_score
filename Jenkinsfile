@@ -3,10 +3,12 @@ pipeline{
     stages{
         stage('Setup Python Virtual ENV')
         {
+            steps{
             sh '''
-            chmod =x envsetup.sh
+            chmod +x envsetup.sh
             ./envsetup.sh
             '''
+            }
         }
         stage('Set Gunicorn Setup'){
             steps{
@@ -17,7 +19,7 @@ pipeline{
             }
 
         }
-        stage{' Setup NGINX'}{
+        stage(' Setup NGINX'){
             steps{
                 sh'''
                 chmod +x nginx.sh
