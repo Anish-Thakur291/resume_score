@@ -30,6 +30,7 @@ def analyze_resume_llm(resume_text: str, job_dp: str) -> dict:
     2. Total years of experience
     3. Project categories (e.g. AI, Web Development, Data Science)
     4. Resume relevance score (0-100) based on the job description
+    5. One best job title for this resume (2-4 words, e.g. Python Developer)
 
     Resume:
     {resume_text}
@@ -42,7 +43,8 @@ def analyze_resume_llm(resume_text: str, job_dp: str) -> dict:
         "rank": "<score out of 100>",
         "skills": ["skill1", "skill2"],
         "total_experience": "<years>",
-        "project_categories": ["category1", "category2"]
+        "project_categories": ["category1", "category2"],
+        "recommended_job_title": "<job title>"
     }}
     """
     api_key = os.environ.get('GROQ_API_KEY')
@@ -50,9 +52,9 @@ def analyze_resume_llm(resume_text: str, job_dp: str) -> dict:
         return {"error": "GROQ_API_KEY environment variable is not configured."}
 
     try:
-        client = Groq(api_key=api_key)
+        client = Groq(api_key=api_key, timeout=30.0, max_retries=1)
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[{'role': 'user', 'content': prompt}],
             temperature=0.3,  # Lower = more consistent JSON output
             response_format={'type': "json_object"}
